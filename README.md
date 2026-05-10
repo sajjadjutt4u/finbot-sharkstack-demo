@@ -88,11 +88,11 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `.env` and set your Groq API key. Get one free at [console.groq.com](https://console.groq.com) — no credit card needed.
+Open `.env` and set your Gemini API key. No credit card needed.
 
 ```
-GROQ_API_KEY=gsk_your_key_here
-GROQ_MODEL=llama-3.1-8b-instant
+GEMINI_API_KEY=your_key_here
+GEMINI_MODEL=gemini-2.0-flash
 ```
 
 **3. Run**
@@ -117,20 +117,6 @@ http://localhost:8000/ui
 
 Or open `ui/index.html` directly in a browser.
 
----
-
-## Groq model options
-
-Set `GROQ_MODEL` in `.env` to any of these:
-
-| Model | Speed | Quality | Notes |
-|---|---|---|---|
-| `llama-3.1-8b-instant` | Fast | Good | Default — works well for all features |
-| `llama-3.1-70b-versatile` | Slower | Better | Better at complex queries |
-| `llama3-8b-8192` | Fast | Good | Slightly smaller context |
-| `mixtral-8x7b-32768` | Medium | Good | Good for longer conversations |
-
----
 
 ## API reference
 

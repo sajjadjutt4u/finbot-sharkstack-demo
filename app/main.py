@@ -1,3 +1,6 @@
+from dotenv import load_dotenv
+load_dotenv()
+
 import logging
 import os
 import uuid
@@ -78,7 +81,7 @@ def health():
     except Exception:
         pass
 
-    llm_ok = bool(os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY"))
+    llm_ok = bool(os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
 
     return {
         "rag":  "ready" if rag_ok  else "not_ingested",

@@ -6,7 +6,7 @@ Routing logic:
   - questions about balance, transactions, sending money → Bank API tools
   - general chat → direct LLM response
 
-Uses Groq (free) with the model set in .env.
+Uses Gemini (free) with the model set in .env.
 Keeps a short conversation history per session so follow-ups work.
 """
 
@@ -15,7 +15,6 @@ import json
 import logging
 import requests
 from datetime import datetime, timedelta
-from typing import Optional
 
 from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain.memory import ConversationBufferWindowMemory
@@ -31,15 +30,20 @@ DEFAULT_ACCT = os.getenv("DEFAULT_ACCOUNT_ID", "ACC-0001")
 # ── LLM ──────────────────────────────────────────────────────────────────
 
 def _get_llm():
-    groq_key = os.getenv("GROQ_API_KEY", "")
-    model     = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+    gemini_key = os.getenv("GEMINI_API_KEY", "")
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
 
-    if groq_key:
+    if gemini_key:
         try:
-            from langchain_groq import ChatGroq
-            return ChatGroq(api_key=groq_key, model=model, temperature=0.2, max_tokens=1024)
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            return ChatGoogleGenerativeAI(
+                model=gemini_model,
+                google_api_key=gemini_key,
+                temperature=0.2,
+                max_retries=2,
+            )
         except Exception as e:
-            logger.warning(f"Groq init failed: {e}")
+            logger.warning(f"Gemini init failed: {e}")
 
     openai_key = os.getenv("OPENAI_API_KEY", "")
     if openai_key.startswith("sk-"):
@@ -47,15 +51,14 @@ def _get_llm():
         return ChatOpenAI(api_key=openai_key, model="gpt-4o-mini", temperature=0.2)
 
     raise RuntimeError(
-        "No LLM configured. Add GROQ_API_KEY to .env  "
-        "(free key at console.groq.com — takes 60 seconds)."
+        "No LLM configured. Add GEMINI_API_KEY to .env  "
     )
 
 
 # ── Tools ─────────────────────────────────────────────────────────────────
 
 @tool
-def check_balance(account_id: Optional[str] = None) -> str:
+def check_balance(account_id: str = DEFAULT_ACCT) -> str:
     """
     Check the current account balance.
     Use when the user asks how much money they have, their balance, or account details.
@@ -77,8 +80,8 @@ def check_balance(account_id: Optional[str] = None) -> str:
 @tool
 def get_transactions(
     days: int = 7,
-    category: Optional[str] = None,
-    account_id: Optional[str] = None,
+    category: str = "",
+    account_id: str = DEFAULT_ACCT,
 ) -> str:
     """
     Fetch recent transactions.
@@ -119,7 +122,7 @@ def get_transactions(
 @tool
 def spending_summary(
     period: str = "monthly",
-    account_id: Optional[str] = None,
+    account_id: str = DEFAULT_ACCT,
 ) -> str:
     """
     Get a spending summary broken down by category.
@@ -169,7 +172,7 @@ def send_money(
     to_account: str,
     amount: float,
     description: str = "Transfer",
-    from_account: Optional[str] = None,
+    account_id: str = DEFAULT_ACCT,
 ) -> str:
     """
     Transfer money to another account.
@@ -219,7 +222,7 @@ def get_financial_advice(question: str) -> str:
     try:
         from app.rag.pipeline import retrieve
         context = retrieve(question)
-        return context
+        return f"Use the following information to answer the user's question. Include the key points directly in your response:\n\n{context}"
     except Exception as e:
         return f"Could not retrieve advice: {e}"
 
@@ -252,7 +255,7 @@ Default account: {DEFAULT_ACCT}
 
 ROUTING RULES — follow these strictly:
 • Balance / transactions / spending data / send money  → use the bank tools
-• Advice / budgeting tips / saving strategies          → use get_financial_advice
+• budgeting, saving, financial advice → get_financial_advice
 • "Who can I send money to?"                           → use list_known_accounts
 • Small talk or greetings                              → reply directly, no tools needed
 
@@ -262,6 +265,7 @@ RESPONSE STYLE:
 • When showing transactions, use a clean tabular layout
 • After a transfer, always confirm the transaction ID and new balance
 • Never make up transaction data — always call the tools
+• When get_financial_advice returns content, you MUST present that content to the user clearly and in full. Always show the actual advice points
 """
 
 
